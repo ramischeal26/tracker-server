@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Device Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    #bar { position: absolute; z-index: 1000; top: 10px; left: 50px;
+           background: white; padding: 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div id="bar"><input id="key" type="password" placeholder="Secret key">
+  <button onclick="start()">Show</button></div>
+  <div id="map"></div>
+<script>
+  const map = L.map("map").setView([-9.33, 28.75], 6);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { attribution: "© OpenStreetMap" }).addTo(map);
+  const markers = {};
+  let timer;
+
+  async function load() {
+    const r = await fetch("/devices",
+      { headers: { "x-key": document.getElementById("key").value } });
+    if (!r.ok) return;
+    const data = await r.json();
+    for (const id in data) {
+      const d = data[id];
+      const text = id + "<br>Updated: " + new Date(d.time).toLocaleString();
+      if (markers[id]) {
+        markers[id].setLatLng([d.lat, d.lng]).setPopupContent(text);
+      } else {
+        markers[id] = L.marker([d.lat, d.lng]).addTo(map).bindPopup(text);
+        map.setView([d.lat, d.lng], 15);
+      }
+    }
+  }
+  function start() { clearInterval(timer); load(); timer = setInterval(load, 10000); }
+
+  if (location.hash.length > 1) {
+    document.getElementById("key").value = decodeURIComponent(location.hash.slice(1));
+    start();
+  }
+</script>
+</body>
+</html>
